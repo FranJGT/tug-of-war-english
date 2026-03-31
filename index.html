@@ -237,24 +237,44 @@ body {
 
 .btn-delete-q:hover { background: #E91E8C; color: #fff; }
 
-.btn-add-question {
-  width: 100%;
-  padding: 14px;
+/* Quiz Selector */
+.quiz-card {
+  padding: 16px 20px;
   border-radius: 14px;
-  border: 2px dashed rgba(255,105,180,0.3);
-  background: transparent;
-  color: #B06090;
-  font-size: 1em;
-  font-family: 'Nunito', sans-serif;
-  font-weight: 700;
+  border: 3px solid rgba(255,105,180,0.2);
+  background: rgba(255,255,255,0.6);
   cursor: pointer;
   transition: all 0.3s;
+  margin-bottom: 10px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
 }
 
-.btn-add-question:hover {
+.quiz-card:hover {
   border-color: #FF69B4;
+  background: rgba(255,255,255,0.85);
+}
+
+.quiz-card.selected {
+  border-color: #E91E8C;
+  background: linear-gradient(135deg, rgba(255,105,180,0.12), rgba(255,105,180,0.2));
+  box-shadow: 0 4px 15px rgba(255,105,180,0.2);
+}
+
+.quiz-card-name {
+  font-family: 'Fredoka One', cursive;
+  font-size: 1.1em;
+  color: #4A2040;
+}
+
+.quiz-card-count {
+  font-weight: 700;
+  font-size: 0.9em;
   color: #E91E8C;
-  background: rgba(255,105,180,0.08);
+  background: rgba(255,105,180,0.1);
+  padding: 4px 12px;
+  border-radius: 20px;
 }
 
 .btn-start {
@@ -643,12 +663,22 @@ body {
   background: linear-gradient(180deg, rgba(155,89,182,0.1), rgba(155,89,182,0.2));
 }
 
+.panel-header-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
 .panel-team-name {
   font-family: 'Fredoka One', cursive;
   font-size: 1.1em;
-  text-align: center;
-  margin-bottom: 8px;
   text-shadow: 0 2px 4px rgba(0,0,0,0.15);
+}
+
+.timer-small {
+  font-size: 1.2em !important;
+  padding: 3px 12px !important;
 }
 
 .team1-panel .panel-team-name { color: #E91E8C; }
@@ -915,14 +945,15 @@ body {
     </div>
   </div>
 
+  <!-- Quiz Selector -->
+  <div class="setup-section">
+    <h3>Select Quiz</h3>
+    <div id="quiz-selector"></div>
+  </div>
+
   <!-- Game Config -->
   <div class="setup-section">
     <h3>Game Settings</h3>
-    <div class="steps-config">
-      <label>Number of questions:</label>
-      <input type="range" id="steps-range" min="3" max="20" value="5">
-      <span class="steps-value" id="steps-value">5</span>
-    </div>
     <div class="timer-config">
       <label>Time per question:</label>
       <select id="timer-select">
@@ -935,13 +966,6 @@ body {
         <option value="60">60 seconds</option>
       </select>
     </div>
-  </div>
-
-  <!-- Questions Editor -->
-  <div class="setup-section">
-    <h3>Questions</h3>
-    <div id="questions-container"></div>
-    <button class="btn-add-question" onclick="addQuestion()">+ Add Question</button>
   </div>
 
   <button class="btn-start" onclick="startGame()">START GAME</button>
@@ -960,8 +984,7 @@ body {
       <span class="team-name-display" id="display-team1">Team 1</span>
     </div>
     <div class="center-info">
-      <div class="timer-display" id="timer-display">00:15</div>
-      <div class="progress-text" id="progress-text">Question 1 / 5</div>
+      <div class="progress-text" id="progress-text">Question 1 / 10</div>
     </div>
     <div class="team-score-box team2-box">
       <span class="team-score-num" id="score2">0</span>
@@ -995,12 +1018,18 @@ body {
 
   <div class="questions-area">
     <div class="team-question-panel team1-panel" id="panel-team1">
-      <div class="panel-team-name" id="panel-name1">Team 1</div>
+      <div class="panel-header-row">
+        <div class="panel-team-name" id="panel-name1">Team 1</div>
+        <div class="timer-display timer-small" id="timer-1">00:15</div>
+      </div>
       <div class="question-text-display" id="q-text-1">Loading...</div>
       <div class="answers-grid" id="answers-1"></div>
     </div>
     <div class="team-question-panel team2-panel" id="panel-team2">
-      <div class="panel-team-name" id="panel-name2">Team 2</div>
+      <div class="panel-header-row">
+        <div class="panel-team-name" id="panel-name2">Team 2</div>
+        <div class="timer-display timer-small" id="timer-2">00:15</div>
+      </div>
       <div class="question-text-display" id="q-text-2">Loading...</div>
       <div class="answers-grid" id="answers-2"></div>
     </div>
@@ -1130,90 +1159,135 @@ function playSound(type) {
   } catch(e) {}
 }
 
-// ===== QUESTIONS EDITOR =====
-let questionCount = 0;
+// ===== QUIZZES =====
+const QUIZZES = {
+  "Brain-Friendly Practices": [
+    {
+      text: "Why is 'hot' cognition relevant to real-world experiences?",
+      options: [
+        "It provides adolescent students vital information needed for their future careers.",
+        "It makes handling the real world easier.",
+        "It is the type of issue that adolescent students are under optimal conditions to deal with.",
+        "It contributes to an adolescent student's understanding of the real world."
+      ],
+      correctIndex: 2
+    },
+    {
+      text: "How could education's narrow focus on college prep and testing be a bad thing?",
+      options: [
+        "Education will not be able to evolve.",
+        "Students don't have the skills nor knowledge to feel prepared for life after graduation.",
+        "Colleges and universities don't receive well-prepared students.",
+        "Students graduate high school prepared for a career but not for college."
+      ],
+      correctIndex: 1
+    },
+    {
+      text: "Which brain-friendly practice did students say made them realize the importance of staying in school?",
+      options: [
+        "Job-Shadowing",
+        "Apprenticeship Programs",
+        "Community-Based Learning",
+        "Career Academies"
+      ],
+      correctIndex: 0
+    },
+    {
+      text: "Which brain-friendly practice was said to connect school learning to real life?",
+      options: [
+        "Entrepreneurial Learning",
+        "Job-Shadowing",
+        "Career Academies",
+        "Internships"
+      ],
+      correctIndex: 3
+    },
+    {
+      text: "In Switzerland, students earned monthly wages of $800-$1000 while participating in which brain-friendly practice?",
+      options: [
+        "Career Academies",
+        "Internships",
+        "Apprenticeship Programs",
+        "Job-Shadowing"
+      ],
+      correctIndex: 2
+    },
+    {
+      text: "Fill in the blank: '_____ combine academic subjects with career training.'",
+      options: [
+        "Community Services",
+        "Career Academies",
+        "Apprenticeships",
+        "Student Businesses"
+      ],
+      correctIndex: 1
+    },
+    {
+      text: "Kickstarter and GoFundMe are two platforms connected with which brain-friendly practice?",
+      options: [
+        "Internships",
+        "Community-Based Learning",
+        "Entrepreneurial Learning",
+        "Apprenticeship Programs"
+      ],
+      correctIndex: 2
+    },
+    {
+      text: "Which brain-friendly practice is described by: 'those who participated in service learning programs showed significant gains in academic performance'?",
+      options: [
+        "Community-Based Learning",
+        "Career Academies",
+        "Job-Shadowing",
+        "Entrepreneurial Learning"
+      ],
+      correctIndex: 0
+    },
+    {
+      text: "Real-world experiences help secure connections between:",
+      options: [
+        "the limbic system and the amygdala.",
+        "the prefrontal cortex and the limbic system.",
+        "the prefrontal cortex and the hypothalamus.",
+        "the limbic system and the hippocampus."
+      ],
+      correctIndex: 1
+    },
+    {
+      text: "Which one of the following is NOT a benefit of real-world experiences?",
+      options: [
+        "Create positive attitudes toward self.",
+        "Boost student engagement.",
+        "Improve the chance of getting into a good college.",
+        "Allow students to earn more money in the future."
+      ],
+      correctIndex: 2
+    }
+  ]
+};
 
-function addQuestion(prefill = null) {
-  questionCount++;
-  const container = document.getElementById('questions-container');
-  const div = document.createElement('div');
-  div.className = 'question-item';
-  div.id = `q-item-${questionCount}`;
-  const num = questionCount;
-  const q = prefill ? prefill.text : '';
-  const opts = prefill ? prefill.options : ['', '', '', ''];
-  const correct = prefill ? prefill.correctIndex : 0;
+let selectedQuiz = Object.keys(QUIZZES)[0];
 
-  div.innerHTML = `
-    <div class="question-number">Question ${container.children.length + 1}</div>
-    <button class="btn-delete-q" onclick="deleteQuestion(${num})" title="Delete">&times;</button>
-    <input type="text" placeholder="Write your question here..." value="${q}" data-field="question">
-    <div class="options-grid">
-      ${opts.map((opt, i) => `
-        <div class="option-row">
-          <input type="radio" name="correct-${num}" value="${i}" ${i === correct ? 'checked' : ''}>
-          <span class="option-label">${String.fromCharCode(65 + i)}</span>
-          <input type="text" placeholder="Option ${String.fromCharCode(65 + i)}" value="${opt}" data-field="option-${i}">
-        </div>
-      `).join('')}
-    </div>
-  `;
-  container.appendChild(div);
-}
-
-function deleteQuestion(id) {
-  const el = document.getElementById(`q-item-${id}`);
-  if (el) { el.remove(); renumberQuestions(); }
-}
-
-function renumberQuestions() {
-  document.querySelectorAll('.question-item').forEach((item, i) => {
-    item.querySelector('.question-number').textContent = `Question ${i + 1}`;
+// Build quiz selector
+function buildQuizSelector() {
+  const container = document.getElementById('quiz-selector');
+  container.innerHTML = '';
+  Object.keys(QUIZZES).forEach(name => {
+    const card = document.createElement('div');
+    card.className = 'quiz-card' + (name === selectedQuiz ? ' selected' : '');
+    card.innerHTML = `
+      <span class="quiz-card-name">${name}</span>
+      <span class="quiz-card-count">${QUIZZES[name].length} questions</span>
+    `;
+    card.onclick = () => {
+      selectedQuiz = name;
+      document.querySelectorAll('.quiz-card').forEach(c => c.classList.remove('selected'));
+      card.classList.add('selected');
+    };
+    container.appendChild(card);
   });
 }
 
-// Sync question count with slider
-function syncQuestions() {
-  const target = parseInt(document.getElementById('steps-range').value);
-  const container = document.getElementById('questions-container');
-  const current = container.children.length;
-  if (current < target) {
-    for (let i = 0; i < target - current; i++) addQuestion();
-  } else if (current > target) {
-    // Remove from the end
-    for (let i = 0; i < current - target; i++) {
-      container.lastElementChild?.remove();
-    }
-    renumberQuestions();
-  }
-}
-
-function getQuestions() {
-  const items = document.querySelectorAll('.question-item');
-  const questions = [];
-  items.forEach(item => {
-    const text = item.querySelector('[data-field="question"]').value.trim();
-    const options = [];
-    for (let i = 0; i < 4; i++) {
-      const opt = item.querySelector(`[data-field="option-${i}"]`);
-      if (opt) options.push(opt.value.trim());
-    }
-    const radios = item.querySelectorAll('input[type="radio"]');
-    let correctIndex = 0;
-    radios.forEach((r, i) => { if (r.checked) correctIndex = i; });
-    questions.push({ text, options, correctIndex });
-  });
-  return questions;
-}
-
-// Initialize
-document.getElementById('steps-range').addEventListener('input', (e) => {
-  document.getElementById('steps-value').textContent = e.target.value;
-  syncQuestions();
-});
-
-// Start with 5 questions
-for (let i = 0; i < 5; i++) addQuestion();
+buildQuizSelector();
 
 // ===== GAME STATE =====
 let game = {
@@ -1226,8 +1300,6 @@ let game = {
   totalQuestions: 5,
   ropePosition: 0,
   timerSeconds: 15,
-  timerInterval: null,
-  timeLeft: 0,
   gameOver: false
 };
 
@@ -1235,36 +1307,27 @@ let game = {
 function startGame() {
   const t1 = document.getElementById('team1-name').value.trim() || 'Team 1';
   const t2 = document.getElementById('team2-name').value.trim() || 'Team 2';
-  const numQ = parseInt(document.getElementById('steps-range').value);
   const timer = parseInt(document.getElementById('timer-select').value);
-  const questions = getQuestions();
+  const quizQuestions = QUIZZES[selectedQuiz];
 
-  const validQs = questions.filter(q => q.text && q.options.filter(o => o).length >= 2);
-  if (validQs.length < numQ) {
-    document.getElementById('error-msg').textContent =
-      `You need at least ${numQ} complete questions (you have ${validQs.length}). Each needs text and at least 2 options.`;
+  if (!quizQuestions || quizQuestions.length === 0) {
+    document.getElementById('error-msg').textContent = 'Please select a quiz.';
     return;
   }
 
-  validQs.forEach(q => {
-    const cleanOpts = q.options.filter(o => o);
-    if (q.correctIndex >= cleanOpts.length) q.correctIndex = 0;
-    q.options = cleanOpts;
-  });
-
   document.getElementById('error-msg').textContent = '';
 
-  game.teams[0] = { name: t1, score: 0, currentQ: 0, answered: false, finishedAt: null };
-  game.teams[1] = { name: t2, score: 0, currentQ: 0, answered: false, finishedAt: null };
+  game.teams[0] = { name: t1, score: 0, currentQ: 0, answered: false, finishedAt: null, timeLeft: 0, timerInterval: null };
+  game.teams[1] = { name: t2, score: 0, currentQ: 0, answered: false, finishedAt: null, timeLeft: 0, timerInterval: null };
   game.startTime = Date.now();
-  game.questions = validQs.slice(0, numQ);
-  game.totalQuestions = numQ;
+  game.questions = quizQuestions;
+  game.totalQuestions = quizQuestions.length;
   game.ropePosition = 0;
   game.timerSeconds = timer;
   game.gameOver = false;
 
-  game.shuffled[0] = shuffleArray([...Array(numQ).keys()]);
-  game.shuffled[1] = shuffleArray([...Array(numQ).keys()]);
+  game.shuffled[0] = shuffleArray([...Array(quizQuestions.length).keys()]);
+  game.shuffled[1] = shuffleArray([...Array(quizQuestions.length).keys()]);
 
   document.getElementById('setup-screen').style.display = 'none';
   document.getElementById('game-screen').style.display = 'flex';
@@ -1398,7 +1461,7 @@ function answerQuestion(teamIndex, questionIdx, selectedOption, btnEl) {
     if (game.gameOver) return;
     team.currentQ++;
     showQuestion(teamIndex);
-    if (game.teams[0].answered && game.teams[1].answered) startTimer();
+    startTeamTimer(teamIndex);
   }, 1200);
 }
 
@@ -1438,56 +1501,65 @@ function checkGameEnd() {
   }
 }
 
-// ===== TIMER =====
-function startTimer() {
-  clearInterval(game.timerInterval);
+// ===== TIMERS (independent per team) =====
+function startTeamTimer(teamIndex) {
+  const team = game.teams[teamIndex];
+  clearInterval(team.timerInterval);
+  const p = teamIndex === 0 ? '1' : '2';
+
   if (game.timerSeconds === 0) {
-    document.getElementById('timer-display').textContent = '--:--';
-    document.getElementById('timer-display').className = 'timer-display';
+    const display = document.getElementById(`timer-${p}`);
+    display.textContent = '--:--';
+    display.className = 'timer-display timer-small';
     return;
   }
 
-  game.timeLeft = game.timerSeconds;
-  updateTimerDisplay();
+  team.timeLeft = game.timerSeconds;
+  updateTeamTimerDisplay(teamIndex);
 
-  game.timerInterval = setInterval(() => {
+  team.timerInterval = setInterval(() => {
     if (game.gameOver) return;
-    game.timeLeft--;
-    if (game.timeLeft <= 0) {
-      clearInterval(game.timerInterval);
-      handleTimeUp();
+    team.timeLeft--;
+    if (team.timeLeft <= 0) {
+      clearInterval(team.timerInterval);
+      handleTeamTimeUp(teamIndex);
       return;
     }
-    if (game.timeLeft <= 3) playSound('tick');
-    updateTimerDisplay();
+    if (team.timeLeft <= 3) playSound('tick');
+    updateTeamTimerDisplay(teamIndex);
   }, 1000);
 }
 
-function updateTimerDisplay() {
-  const display = document.getElementById('timer-display');
-  const mins = Math.floor(game.timeLeft / 60);
-  const secs = game.timeLeft % 60;
+function updateTeamTimerDisplay(teamIndex) {
+  const team = game.teams[teamIndex];
+  const p = teamIndex === 0 ? '1' : '2';
+  const display = document.getElementById(`timer-${p}`);
+  const mins = Math.floor(team.timeLeft / 60);
+  const secs = team.timeLeft % 60;
   display.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-  display.className = 'timer-display';
-  if (game.timeLeft <= 5) display.classList.add('danger');
-  else if (game.timeLeft <= 10) display.classList.add('warning');
+  display.className = 'timer-display timer-small';
+  if (team.timeLeft <= 5) display.classList.add('danger');
+  else if (team.timeLeft <= 10) display.classList.add('warning');
 }
 
-function handleTimeUp() {
+function handleTeamTimeUp(teamIndex) {
+  const team = game.teams[teamIndex];
+  if (team.answered) return;
+
   playSound('incorrect');
-  showFlash('incorrect');
-  [0, 1].forEach(ti => {
-    if (!game.teams[ti].answered) {
-      game.teams[ti].answered = true;
-      game.teams[ti].currentQ++;
-    }
-  });
+  team.answered = true;
+  team.currentQ++;
+
   setTimeout(() => {
     if (game.gameOver) return;
-    showQuestion(0);
-    showQuestion(1);
-    startTimer();
+    showQuestion(teamIndex);
+    startTeamTimer(teamIndex);
   }, 800);
+}
+
+function startTimer() {
+  startTeamTimer(0);
+  startTeamTimer(1);
 }
 
 // ===== ROPE =====
@@ -1572,12 +1644,16 @@ function playAgain() {
   document.getElementById('game-screen').style.display = 'none';
   document.querySelector('.victory-title').textContent = 'VICTORY!';
 
+  clearInterval(game.teams[0].timerInterval);
+  clearInterval(game.teams[1].timerInterval);
   game.teams[0].score = 0;
   game.teams[1].score = 0;
   game.teams[0].currentQ = 0;
   game.teams[1].currentQ = 0;
   game.teams[0].finishedAt = null;
   game.teams[1].finishedAt = null;
+  game.teams[0].timeLeft = 0;
+  game.teams[1].timeLeft = 0;
   game.ropePosition = 0;
   game.gameOver = false;
   game.startTime = Date.now();
@@ -1601,7 +1677,8 @@ function newGame() {
   document.getElementById('game-screen').style.display = 'none';
   document.getElementById('setup-screen').style.display = 'block';
   document.querySelector('.victory-title').textContent = 'VICTORY!';
-  clearInterval(game.timerInterval);
+  clearInterval(game.teams[0]?.timerInterval);
+  clearInterval(game.teams[1]?.timerInterval);
 }
 </script>
 </body>
